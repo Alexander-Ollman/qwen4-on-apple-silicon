@@ -101,7 +101,7 @@ footer { margin-top:1.25rem; font-size:.9rem; }
 <section id="qwenkv">
 <h2>Watch shared memory on your Mac</h2>
 <p>Pi, Orca, and other coding agents pointed at the same local oMLX endpoint share a memory budget. QwenKV is a Mac menu bar app that shows the server’s total memory footprint, including model weights and KV cache, against oMLX’s soft and hard limits. Open the menu for combined context across in-flight and queued requests, per-request token counts and generation speed, and estimated headroom.</p>
-<p>Once the headless oMLX server is set up, run the installer on your Mac with Xcode Command Line Tools. One command builds and opens QwenKV. It expects <code>settings.json</code> and <code>runtime/bin/python</code> with <code>itsdangerous</code> under <code>~/.local/share/qwen4-omlx</code>. The default endpoint is <code>http://127.0.0.1:8084</code>. Set <code>OMLX_BASE</code> if your headless data directory differs. <a href="https://github.com/Alexander-Ollman/qwen4-mlx-server#install">QwenKV installer and source</a></p>
+<p>On an Apple silicon Mac with macOS 15 or later and Xcode Command Line Tools, clone the installer repository and double-click <code>Install.command</code> in Finder or run the command below. It sets up oMLX, downloads and verifies the 35.2 GB checkpoint, starts the loopback server and opens QwenKV. For a running headless oMLX setup, use <code>./install.sh --widget-only</code> to install just the watcher. <a href="https://github.com/Alexander-Ollman/qwen4-mlx-server#install">QwenKV installer and source</a></p>
 <pre><code>git clone https://github.com/Alexander-Ollman/qwen4-mlx-server
 cd qwen4-mlx-server
 ./install.sh</code></pre>
