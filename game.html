@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>LUMENFALL — a falling-shard puzzle</title>
+<style>
+  :root{
+    --bg1:#0d1120; --bg2:#1a1030; --panel:#161b2ecc; --edge:#3b3f63;
+    --ink:#e9ecff; --dim:#9aa0c7; --accent:#f4b942; --accent2:#5aa7f0;
+    --cell:0;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    min-height:100dvh;
+    background:
+      radial-gradient(1200px 600px at 80% -10%, #2a1b4d55, transparent 60%),
+      radial-gradient(900px 500px at 10% 110%, #0f3a5533, transparent 60%),
+      linear-gradient(160deg, var(--bg1), var(--bg2));
+    color:var(--ink);
+    font-family:ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
+    display:flex; flex-direction:column; align-items:center;
+    padding:10px; gap:10px;
+    overflow-x:hidden;
+  }
+  .wrap{
+    display:flex; flex-direction:column; align-items:center; gap:10px;
+    width:100%; max-width:1100px;
+  }
+  /* ---------- board ---------- */
+  .stage{display:flex; flex-direction:column; align-items:center; gap:10px; min-width:0;}
+  .board-shell{
+    position:relative;
+    width:min(94vw, calc(56dvh * 9 / 16));
+    aspect-ratio:9/16;
+    border-radius:14px;
+    padding:0;
+    background:linear-gradient(180deg,#101528,#0c0f1e);
+    box-shadow:0 0 0 2px var(--edge), 0 0 0 5px #0a0d1a, 0 18px 50px #00000088;
+    overflow:hidden;
+  }
+  canvas#game{display:block; width:100%; height:100%;}
+  .overlay{
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:12px; text-align:center;
+    background:#0b0e1bd9; backdrop-filter:blur(3px); padding:16px;
+    transition:opacity .18s ease; z-index:5;
+  }
+  .overlay.hidden{opacity:0; pointer-events:none;}
+  .overlay h2{
+    margin:0; font-size:clamp(22px, 6vw, 34px); letter-spacing:.14em;
+    background:linear-gradient(92deg,#f4b942,#f2708a 45%,#b07ce8 75%,#5aa7f0);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    text-transform:uppercase;
+  }
+  .overlay p{margin:0; color:var(--dim); font-size:14px; line-height:1.5; max-width:34ch;}
+  .bigbtn{
+    font:inherit; font-weight:700; letter-spacing:.08em;
+    color:#131629; background:linear-gradient(180deg,#ffd76e,#f4b942);
+    border:0; border-radius:999px; padding:12px 26px; cursor:pointer;
+    box-shadow:0 6px 0 #a97c17, 0 10px 24px #f4b94233;
+    transition:transform .08s ease;
+  }
+  .bigbtn:active{transform:translateY(3px); box-shadow:0 3px 0 #a97c17;}
+  /* decorative shard row on the menu */
+  .shards{display:flex; gap:6px; align-items:flex-end;}
+  .shard{width:16px; height:16px; border-radius:4px; box-shadow:inset 0 2px 0 #ffffff55, inset 0 -3px 0 #00000033;}
+  .shard.a{background:#f4b942; animation:bob 1.6s ease-in-out infinite;}
+  .shard.b{background:#f2708a; height:24px; animation:bob 1.6s .2s ease-in-out infinite;}
+  .shard.c{background:#b07ce8; animation:bob 1.6s .4s ease-in-out infinite;}
+  .shard.d{background:#3fc6b2; height:22px; animation:bob 1.6s .6s ease-in-out infinite;}
+  .shard.e{background:#5aa7f0; animation:bob 1.6s .8s ease-in-out infinite;}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+
+  /* ---------- touch controls ---------- */
+  .touchpad{
+    display:grid; grid-template-columns:repeat(6, 1fr); gap:8px;
+    width:min(94vw, 460px); touch-action:none; user-select:none;
+  }
+  .tbtn{
+    font:inherit; font-size:20px; line-height:1; color:var(--ink);
+    background:linear-gradient(180deg,#252b4d,#191e38);
+    border:1px solid var(--edge); border-radius:12px;
+    padding:13px 0; cursor:pointer; touch-action:none; user-select:none;
+    box-shadow:0 3px 0 #0c0f20;
+  }
+  .tbtn:active,.tbtn.held{background:linear-gradient(180deg,#3a4270,#262c50); transform:translateY(2px); box-shadow:0 1px 0 #0c0f20;}
+  .tbtn small{display:block; font-size:9px; letter-spacing:.1em; color:var(--dim); margin-top:3px;}
+
+  /* ---------- side panel ---------- */
+  .panel{
+    display:flex; flex-direction:column; gap:10px; align-items:center;
+    width:min(94vw, 460px);
+  }
+  .brandline{display:none;}
+  .cards{display:flex; gap:8px; width:100%; justify-content:center; flex-wrap:wrap;}
+  .card{
+    flex:1 1 0; min-width:74px; background:var(--panel); border:1px solid var(--edge);
+    border-radius:12px; padding:8px 10px; text-align:center;
+  }
+  .card .label{font-size:10px; letter-spacing:.16em; color:var(--dim); text-transform:uppercase;}
+  .card .value{font-size:20px; font-weight:800; font-variant-numeric:tabular-nums; margin-top:2px;}
+  .nextcard{flex:0 0 auto;}
+  canvas#next{display:block; width:72px; height:44px;}
+  .keys{
+    width:100%; background:var(--panel); border:1px solid var(--edge);
+    border-radius:12px; padding:10px 12px; font-size:12.5px; color:var(--dim);
+    display:grid; grid-template-columns:1fr 1fr; gap:4px 14px;
+  }
+  .keys b{color:var(--ink); font-weight:700;}
+  kbd{
+    display:inline-block; min-width:20px; text-align:center;
+    background:#242a4a; border:1px solid #444b78; border-bottom-width:3px;
+    border-radius:5px; padding:1px 5px; font:600 11px ui-monospace, SFMono-Regular, Menlo, monospace; color:var(--ink);
+  }
+
+  footer{
+    font-size:11px; color:var(--dim); text-align:center; padding:6px 10px 10px; max-width:640px;
+  }
+
+  /* ---------- desktop landscape ---------- */
+  @media (min-width:760px){
+    .wrap{flex-direction:row; justify-content:center; align-items:stretch; gap:22px;}
+    .panel{order:0; width:270px; flex:0 0 270px; justify-content:center; align-self:center;}
+    .stage{order:1;}
+    .board-shell{width:min(52vw, calc(78dvh * 9 / 16));}
+    .brandline{
+      display:block; font-size:30px; font-weight:900; letter-spacing:.12em; text-transform:uppercase;
+      background:linear-gradient(92deg,#f4b942,#f2708a 45%,#b07ce8 75%,#5aa7f0);
+      -webkit-background-clip:text; background-clip:text; color:transparent; margin:0;
+    }
+    .tagline{margin:0 0 4px; color:var(--dim); font-size:12px; letter-spacing:.06em;}
+    .cards{flex-direction:column; align-items:stretch;}
+    .keys{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <aside class="panel">
+      <h1 class="brandline">Lumenfall</h1>
+      <p class="tagline">catch the falling light-shards</p>
+      <div class="cards">
+        <div class="card"><div class="label">Score</div><div class="value" id="score">0</div></div>
+        <div class="card"><div class="label">Lines</div><div class="value" id="lines">0</div></div>
+        <div class="card"><div class="label">Depth</div><div class="value" id="level">1</div></div>
+        <div class="card nextcard"><div class="label">Next</div><canvas id="next" width="144" height="88"></canvas></div>
+      </div>
+      <div class="keys" aria-label="keyboard controls">
+        <span><kbd>◀</kbd> <kbd>▶</kbd> <b>Move</b></span>
+        <span><kbd>▼</kbd> <b>Soft drop</b></span>
+        <span><kbd>▲</kbd>/<kbd>X</kbd> <b>Spin CW</b></span>
+        <span><kbd>Z</kbd> <b>Spin CCW</b></span>
+        <span><kbd>Space</kbd> <b>Dive drop</b></span>
+        <span><kbd>P</kbd> <b>Pause</b></span>
+        <span><kbd>R</kbd> <b>Restart</b></span>
+        <span><kbd>Enter</kbd> <b>Start</b></span>
+      </div>
+    </aside>
+
+    <section class="stage">
+      <div class="board-shell">
+        <canvas id="game" width="288" height="512"></canvas>
+        <div class="overlay" id="overlay">
+          <div class="shards" aria-hidden="true">
+            <span class="shard a"></span><span class="shard b"></span>
+            <span class="shard c"></span><span class="shard d"></span>
+            <span class="shard e"></span>
+          </div>
+          <h2 id="ovTitle">Lumenfall</h2>
+          <p id="ovText">Guide falling light-shards into full horizontal beams to dissolve them. Six shard kinds: reeds, brambles, tilts, petals, ferns and hooks.</p>
+          <button class="bigbtn" id="ovBtn" type="button">Begin</button>
+        </div>
+      </div>
+
+      <div class="touchpad" aria-label="touch controls">
+        <button class="tbtn" id="btnLeft"  type="button">◀<small>MOVE</small></button>
+        <button class="tbtn" id="btnDown"  type="button">▼<small>SOFT</small></button>
+        <button class="tbtn" id="btnRight" type="button">▶<small>MOVE</small></button>
+        <button class="tbtn" id="btnCCW"   type="button">⟲<small>SPIN</small></button>
+        <button class="tbtn" id="btnCW"    type="button">⟳<small>SPIN</small></button>
+        <button class="tbtn" id="btnDrop"  type="button">⤓<small>DIVE</small></button>
+        <button class="tbtn" id="btnPause" type="button" style="grid-column:span 3">⏸<small>PAUSE</small></button>
+        <button class="tbtn" id="btnRestart" type="button" style="grid-column:span 3">↻<small>RESTART</small></button>
+      </div>
+    </section>
+  </div>
+
+  <footer>Game made in a single shot by Qwen4-35B-A3B-oQ4e-mtp in Pi, running locally on an Apple M4 Max.</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- constants ----------
+  var COLS = 9, ROWS = 16, CELL = 32;
+  var canvas = document.getElementById("game");
+  var ctx = canvas.getContext("2d");
+  var nextCanvas = document.getElementById("next");
+  var nctx = nextCanvas.getContext("2d");
+  var scoreEl = document.getElementById("score");
+  var linesEl = document.getElementById("lines");
+  var levelEl = document.getElementById("level");
+  var overlay = document.getElementById("overlay");
+  var ovTitle = document.getElementById("ovTitle");
+  var ovText = document.getElementById("ovText");
+  var ovBtn = document.getElementById("ovBtn");
+
+  // ---------- piece set: 3-, 4- and 5-cell shards (original mix) ----------
+  var SHAPES = [
+    { name:"Reed",    color:"#f4b942", cells:[[0,0],[1,0],[2,0]] },                    // 3-cell line
+    { name:"Bramble", color:"#8fd15f", cells:[[0,0],[0,1],[1,1]] },                    // 3-cell crook
+    { name:"Tilt",    color:"#b07ce8", cells:[[1,0],[2,0],[0,1],[1,1]] },              // 4-cell slant
+    { name:"Petal",   color:"#f2708a", cells:[[1,0],[0,1],[1,1],[2,1],[1,2]] },        // 5-cell cross
+    { name:"Fern",    color:"#3fc6b2", cells:[[0,0],[1,0],[0,1],[1,1],[0,2]] },        // 5-cell leaf
+    { name:"Hook",    color:"#5aa7f0", cells:[[0,0],[2,0],[0,1],[1,1],[2,1]] }         // 5-cell cradle
+  ];
+
+  function makeRotations(cells){
+    var n = 0;
+    cells.forEach(function(c){ n = Math.max(n, c[0]+1, c[1]+1); });
+    var rots = [cells];
+    for (var r = 1; r < 4; r++){
+      var prev = rots[r-1], next = [];
+      prev.forEach(function(c){ next.push([n-1-c[1], c[0]]); });
+      rots.push(next);
+    }
+    return rots;
+  }
+  SHAPES.forEach(function(s){ s.rots = makeRotations(s.cells); });
+
+  var KICKS = [[0,0],[-1,0],[1,0],[0,-1],[-2,0],[2,0]];
+
+  // ---------- state ----------
+  var grid, cur, nextPiece, bag;
+  var score, linesCleared, level;
+  var state = "menu";           // menu | playing | paused | over
+  var fallTimer = 0;
+  var softDrop = false;
+  var dasDir = 0, dasTimer = 0; // horizontal auto-shift
+  var DAS_DELAY = 160, DAS_REPEAT = 45;
+  var best = 0;
+
+  function newGrid(){
+    var g = [];
+    for (var y = 0; y < ROWS; y++) g.push(new Array(COLS).fill(null));
+    return g;
+  }
+
+  function refillBag(){
+    bag = SHAPES.map(function(_, i){ return i; });
+    for (var i = bag.length - 1; i > 0; i--){
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = bag[i]; bag[i] = bag[j]; bag[j] = t;
+    }
+  }
+
+  function pullPiece(){
+    if (!bag || bag.length === 0) refillBag();
+    var s = SHAPES[bag.pop()];
+    return { shape:s, rot:0, x:Math.floor((COLS - 3)/2), y:0 };
+  }
+
+  function cellsAt(p, rot, x, y){
+    return p.shape.rots[rot].map(function(c){ return [c[0] + x, c[1] + y]; });
+  }
+
+  function collides(p, rot, x, y){
+    var cs = cellsAt(p, rot, x, y);
+    for (var i = 0; i < cs.length; i++){
+      var cx = cs[i][0], cy = cs[i][1];
+      if (cx < 0 || cx >= COLS || cy >= ROWS) return true;
+      if (cy >= 0 && grid[cy][cx]) return true;
+    }
+    return false;
+  }
+
+  // ---------- movement ----------
+  function tryMove(dx, dy){
+    if (!cur) return false;
+    if (!collides(cur, cur.rot, cur.x + dx, cur.y + dy)){
+      cur.x += dx; cur.y += dy;
+      return true;
+    }
+    return false;
+  }
+
+  function tryRotate(dir){
+    if (!cur) return;
+    var nr = (cur.rot + dir + 4) % 4;
+    for (var k = 0; k < KICKS.length; k++){
+      if (!collides(cur, nr, cur.x + KICKS[k][0], cur.y + KICKS[k][1])){
+        cur.rot = nr; cur.x += KICKS[k][0]; cur.y += KICKS[k][1];
+        return;
+      }
+    }
+  }
+
+  function hardDrop(){
+    if (state !== "playing" || !cur) return;
+    var dist = 0;
+    while (tryMove(0, 1)) dist++;
+    score += dist * 2;
+    lockPiece();
+  }
+
+  function lockPiece(){
+    var cs = cellsAt(cur, cur.rot, cur.x, cur.y);
+    var above = false;
+    cs.forEach(function(c){
+      if (c[1] < 0){ above = true; return; }
+      grid[c[1]][c[0]] = cur.shape.color;
+    });
+    if (above){ gameOver(); return; }
+    clearLines();
+    spawnNext();
+  }
+
+  function clearLines(){
+    var kept = grid.filter(function(row){
+      return row.some(function(cell){ return !cell; });
+    });
+    var removed = ROWS - kept.length;
+    if (removed > 0){
+      while (kept.length < ROWS) kept.unshift(new Array(COLS).fill(null));
+      grid = kept;
+      linesCleared += removed;
+      var table = [0, 100, 300, 600, 1000];
+      score += (table[Math.min(removed, 4)] || 1000) * level;
+      level = 1 + Math.floor(linesCleared / 8);
+      updateHud();
+    }
+  }
+
+  function gravityMs(){
+    return Math.max(80, 640 * Math.pow(0.86, level - 1));
+  }
+
+  function spawnNext(){
+    cur = nextPiece;
+    nextPiece = pullPiece();
+    cur.x = Math.floor((COLS - shapeWidth(cur) ) / 2);
+    cur.y = 0;
+    drawNext();
+    if (collides(cur, cur.rot, cur.x, cur.y)) gameOver();
+  }
+
+  function shapeWidth(p){
+    var w = 0;
+    p.shape.rots[p.rot].forEach(function(c){ w = Math.max(w, c[0] + 1); });
+    return w;
+  }
+
+  function ghostY(){
+    var y = cur.y;
+    while (!collides(cur, cur.rot, cur.x, y + 1)) y++;
+    return y;
+  }
+
+  // ---------- game flow ----------
+  function updateHud(){
+    scoreEl.textContent = score;
+    linesEl.textContent = linesCleared;
+    levelEl.textContent = level;
+  }
+
+  function showOverlay(title, text, btnLabel){
+    ovTitle.textContent = title;
+    ovText.textContent = text;
+    ovBtn.textContent = btnLabel;
+    overlay.classList.remove("hidden");
+  }
+  function hideOverlay(){ overlay.classList.add("hidden"); }
+
+  function startGame(){
+    grid = newGrid();
+    score = 0; linesCleared = 0; level = 1;
+    fallTimer = 0; softDrop = false; dasDir = 0; dasTimer = 0;
+    bag = null;
+    nextPiece = pullPiece();
+    spawnNext();
+    updateHud();
+    hideOverlay();
+    state = "playing";
+  }
+
+  function pauseGame(){
+    if (state !== "playing") return;
+    state = "paused";
+    softDrop = false; dasDir = 0;
+    showOverlay("Paused", "The grove holds its breath. Press P or tap Resume to continue.", "Resume");
+  }
+
+  function resumeGame(){
+    if (state !== "paused") return;
+    hideOverlay();
+    state = "playing";
+  }
+
+  function gameOver(){
+    state = "over";
+    if (score > best) best = score;
+    showOverlay("Game Over",
+      "The beams piled to the sky. Score " + score + " · Lines " + linesCleared +
+      (best ? " · Best " + best : "") + ". Press R or tap Restart.", "Restart");
+  }
+
+  ovBtn.addEventListener("click", function(){
+    if (state === "paused") resumeGame();
+    else startGame();
+  });
+
+  // ---------- rendering ----------
+  function roundRect(c, x, y, w, h, r){
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  function drawBlock(c, px, py, size, color, ghost){
+    var pad = Math.max(2, size * 0.08);
+    var s = size - pad * 2;
+    if (ghost){
+      c.strokeStyle = color;
+      c.globalAlpha = 0.45;
+      c.lineWidth = 2;
+      roundRect(c, px + pad, py + pad, s, s, size * 0.22);
+      c.stroke();
+      c.globalAlpha = 1;
+      return;
+    }
+    c.fillStyle = color;
+    roundRect(c, px + pad, py + pad, s, s, size * 0.22);
+    c.fill();
+    // glassy top light
+    c.fillStyle = "rgba(255,255,255,0.28)";
+    roundRect(c, px + pad + s*0.12, py + pad + s*0.10, s*0.76, s*0.28, size * 0.14);
+    c.fill();
+    // inner shade
+    c.fillStyle = "rgba(0,0,0,0.22)";
+    roundRect(c, px + pad + s*0.12, py + pad + s*0.62, s*0.76, s*0.26, size * 0.12);
+    c.fill();
+  }
+
+  function draw(){
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // well background
+    var bg = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    bg.addColorStop(0, "#141a33");
+    bg.addColorStop(1, "#0c1022");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // faint lattice
+    ctx.strokeStyle = "rgba(120,130,190,0.09)";
+    ctx.lineWidth = 1;
+    for (var x = 1; x < COLS; x++){
+      ctx.beginPath(); ctx.moveTo(x*CELL + .5, 0); ctx.lineTo(x*CELL + .5, canvas.height); ctx.stroke();
+    }
+    for (var y = 1; y < ROWS; y++){
+      ctx.beginPath(); ctx.moveTo(0, y*CELL + .5); ctx.lineTo(canvas.width, y*CELL + .5); ctx.stroke();
+    }
+    // settled shards
+    if (grid){
+      for (var gy = 0; gy < ROWS; gy++){
+        for (var gx = 0; gx < COLS; gx++){
+          if (grid[gy][gx]) drawBlock(ctx, gx*CELL, gy*CELL, CELL, grid[gy][gx], false);
+        }
+      }
+    }
+    // active piece + ghost
+    if (cur && (state === "playing" || state === "paused")){
+      var gyy = ghostY();
+      if (gyy !== cur.y){
+        cellsAt(cur, cur.rot, cur.x, gyy).forEach(function(c){
+          if (c[1] >= 0) drawBlock(ctx, c[0]*CELL, c[1]*CELL, CELL, cur.shape.color, true);
+        });
+      }
+      cellsAt(cur, cur.rot, cur.x, cur.y).forEach(function(c){
+        if (c[1] >= 0) drawBlock(ctx, c[0]*CELL, c[1]*CELL, CELL, cur.shape.color, false);
+      });
+    }
+    // danger glow when stack is high
+    if (grid){
+      var topRow = ROWS;
+      for (var ty = 0; ty < ROWS; ty++){
+        if (grid[ty].some(function(c){ return c; })){ topRow = ty; break; }
+      }
+      if (topRow <= 3){
+        ctx.fillStyle = "rgba(242,112,138,0.10)";
+        ctx.fillRect(0, 0, canvas.width, 4 * CELL);
+      }
+    }
+  }
+
+  function drawNext(){
+    nctx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+    if (!nextPiece) return;
+    var cells = nextPiece.shape.rots[0];
+    var w = 0, h = 0;
+    cells.forEach(function(c){ w = Math.max(w, c[0]+1); h = Math.max(h, c[1]+1); });
+    var size = 20;
+    var ox = (nextCanvas.width - w*size)/2, oy = (nextCanvas.height - h*size)/2;
+    cells.forEach(function(c){
+      drawBlock(nctx, ox + c[0]*size, oy + c[1]*size, size, nextPiece.shape.color, false);
+    });
+  }
+
+  // ---------- main loop ----------
+  var lastT = 0;
+  function loop(t){
+    requestAnimationFrame(loop);
+    var dt = Math.min(100, t - lastT);
+    lastT = t;
+    if (state !== "playing"){ draw(); return; }
+
+    // horizontal auto-shift
+    if (dasDir !== 0){
+      dasTimer += dt;
+      var step = dasTimer - DAS_DELAY;
+      while (step >= 0){
+        tryMove(dasDir, 0);
+        step -= DAS_REPEAT;
+        dasTimer = Math.max(0, dasTimer - (DAS_DELAY + Math.max(0, step) === dasTimer ? 0 : 0));
+        break;
+      }
+      if (dasTimer >= DAS_DELAY && (t|0) % 2 === 0){
+        if (dasTimer - DAS_DELAY >= DAS_REPEAT){
+          tryMove(dasDir, 0);
+          dasTimer -= DAS_REPEAT;
+        }
+      }
+    }
+
+    // gravity
+    var interval = softDrop ? Math.min(50, gravityMs()) : gravityMs();
+    fallTimer += dt;
+    while (fallTimer >= interval){
+      fallTimer -= interval;
+      if (tryMove(0, 1)){
+        if (softDrop){ score += 1; updateHud(); }
+      } else {
+        lockPiece();
+        fallTimer = 0;
+        break;
+      }
+    }
+    draw();
+  }
+  requestAnimationFrame(loop);
+
+  // ---------- keyboard ----------
+  var GAME_KEYS = ["ArrowLeft","ArrowRight","ArrowDown","ArrowUp","Space","KeyZ","KeyX","KeyP","KeyR","Enter"];
+
+  document.addEventListener("keydown", function(e){
+    var code = e.code;
+    if (GAME_KEYS.indexOf(code) !== -1 && state === "playing") e.preventDefault();
+    if (e.repeat) return;
+
+    if (code === "Enter" || code === "Space"){
+      if (state === "menu" || state === "over"){ startGame(); return; }
+      if (state === "paused" && code === "Enter"){ resumeGame(); return; }
+    }
+    if (code === "KeyR"){ startGame(); return; }
+    if (code === "KeyP"){
+      if (state === "playing") pauseGame();
+      else if (state === "paused") resumeGame();
+      return;
+    }
+    if (state !== "playing") return;
+
+    switch (code){
+      case "ArrowLeft":  tryMove(-1, 0); dasDir = -1; dasTimer = 0; break;
+      case "ArrowRight": tryMove(1, 0);  dasDir = 1;  dasTimer = 0; break;
+      case "ArrowDown":  softDrop = true; break;
+      case "ArrowUp":
+      case "KeyX":       tryRotate(1); break;
+      case "KeyZ":       tryRotate(-1); break;
+      case "Space":      hardDrop(); break;
+    }
+  });
+
+  document.addEventListener("keyup", function(e){
+    if (e.code === "ArrowDown") softDrop = false;
+    if (e.code === "ArrowLeft" && dasDir === -1) dasDir = 0;
+    if (e.code === "ArrowRight" && dasDir === 1) dasDir = 0;
+  });
+
+  // ---------- touch buttons ----------
+  function bindHold(id, onDown, onUp){
+    var el = document.getElementById(id);
+    function down(e){
+      e.preventDefault();
+      el.classList.add("held");
+      onDown();
+    }
+    function up(e){
+      if (e) e.preventDefault();
+      el.classList.remove("held");
+      if (onUp) onUp();
+    }
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    el.addEventListener("pointerleave", up);
+    el.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+  }
+
+  function playing(){ return state === "playing"; }
+
+  bindHold("btnLeft",
+    function(){ if (playing()){ tryMove(-1, 0); dasDir = -1; dasTimer = 0; } },
+    function(){ if (dasDir === -1) dasDir = 0; });
+  bindHold("btnRight",
+    function(){ if (playing()){ tryMove(1, 0); dasDir = 1; dasTimer = 0; } },
+    function(){ if (dasDir === 1) dasDir = 0; });
+  bindHold("btnDown",
+    function(){ if (playing()) softDrop = true; },
+    function(){ softDrop = false; });
+  bindHold("btnCW",  function(){ if (playing()) tryRotate(1); });
+  bindHold("btnCCW", function(){ if (playing()) tryRotate(-1); });
+  bindHold("btnDrop", function(){ hardDrop(); });
+  bindHold("btnPause", function(){
+    if (state === "playing") pauseGame();
+    else if (state === "paused") resumeGame();
+    else startGame();
+  });
+  bindHold("btnRestart", function(){ startGame(); });
+
+  // keep double-tap zoom / scroll gestures off the pad
+  document.querySelector(".touchpad").addEventListener("touchstart", function(e){
+    e.preventDefault();
+  }, { passive:false });
+
+  // auto-pause when the tab is hidden
+  document.addEventListener("visibilitychange", function(){
+    if (document.hidden && state === "playing") pauseGame();
+  });
+
+  // initial paint
+  grid = newGrid();
+  updateHud();
+  draw();
+})();
+</script>
+</body>
+</html>
