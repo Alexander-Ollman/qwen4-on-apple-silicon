@@ -67,7 +67,7 @@ footer { margin-top:1.25rem; font-size:.9rem; }
   <p class="lede">Run Qwen4-35B-A3B locally with oMLX and use it from Pi or Orca. On an M4 Max, a short coding prompt decoded at 99 tokens/s. A full 1,048,576-token request completed without swap.</p>
   <p class="meta">Tested December 2026 · M4 Max, 40 GPU cores, 128 GB unified memory · oMLX 0.8.5</p>
   <nav aria-label="On this page">
-    <a href="#serve">Serve</a><a href="#connect">Connect</a><a href="#selection">Model choice</a><a href="#measurements">Measurements</a><a href="#cache">Cache</a><a href="#game">Play the game</a>
+    <a href="#serve">Serve</a><a href="#connect">Connect</a><a href="#selection">Model choice</a><a href="#measurements">Measurements</a><a href="#cache">Cache</a><a href="#game">Local coding example</a>
   </nav>
 </header>
 <section id="serve">
@@ -258,7 +258,8 @@ footer { margin-top:1.25rem; font-size:.9rem; }
 <p>A fresh large paste, a prefix that has been evicted, or a compaction that rewrites earlier history can trigger substantial prompt processing. Even with a cache hit, generation still uses the long context and can slow as that context grows.</p>
 </section>
 <section id="game">
-<h2>Play the game</h2>
+<h2>What a local coding run delivered</h2>
+<p>I launched Pi in Orca with Qwen4-35B-A3B-oQ4e-mtp served locally on the M4 Max. In response to one prompt, the model wrote Lumenfall, the playable HTML game embedded below. Pi’s session log records <strong>1 minute 49 seconds</strong> from prompt submission to the successful first file write. That elapsed time includes the model’s reasoning and tool calls before it wrote the file.</p>
 <iframe class="game-frame" src="game.html" title="Lumenfall falling-block puzzle" sandbox="allow-scripts"></iframe>
 <p><a href="game.html">Open the game on its own</a></p>
 </section>
