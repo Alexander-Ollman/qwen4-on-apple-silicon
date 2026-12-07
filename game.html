@@ -3,12 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>LUMENFALL — a falling-shard puzzle</title>
+<title>Tetris — a falling-block puzzle</title>
 <style>
   :root{
     --bg1:#0d1120; --bg2:#1a1030; --panel:#161b2ecc; --edge:#3b3f63;
     --ink:#e9ecff; --dim:#9aa0c7; --accent:#f4b942; --accent2:#5aa7f0;
-    --cell:0;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
   html,body{margin:0;padding:0;}
@@ -35,7 +34,6 @@
     width:min(94vw, calc(56dvh * 9 / 16));
     aspect-ratio:9/16;
     border-radius:14px;
-    padding:0;
     background:linear-gradient(180deg,#101528,#0c0f1e);
     box-shadow:0 0 0 2px var(--edge), 0 0 0 5px #0a0d1a, 0 18px 50px #00000088;
     overflow:hidden;
@@ -54,7 +52,7 @@
     -webkit-background-clip:text; background-clip:text; color:transparent;
     text-transform:uppercase;
   }
-  .overlay p{margin:0; color:var(--dim); font-size:14px; line-height:1.5; max-width:34ch;}
+  .overlay p{margin:0; color:var(--dim); font-size:14px; line-height:1.5; max-width:36ch;}
   .bigbtn{
     font:inherit; font-weight:700; letter-spacing:.08em;
     color:#131629; background:linear-gradient(180deg,#ffd76e,#f4b942);
@@ -63,14 +61,14 @@
     transition:transform .08s ease;
   }
   .bigbtn:active{transform:translateY(3px); box-shadow:0 3px 0 #a97c17;}
-  /* decorative shard row on the menu */
+  /* decorative block row on the menu */
   .shards{display:flex; gap:6px; align-items:flex-end;}
   .shard{width:16px; height:16px; border-radius:4px; box-shadow:inset 0 2px 0 #ffffff55, inset 0 -3px 0 #00000033;}
-  .shard.a{background:#f4b942; animation:bob 1.6s ease-in-out infinite;}
-  .shard.b{background:#f2708a; height:24px; animation:bob 1.6s .2s ease-in-out infinite;}
-  .shard.c{background:#b07ce8; animation:bob 1.6s .4s ease-in-out infinite;}
-  .shard.d{background:#3fc6b2; height:22px; animation:bob 1.6s .6s ease-in-out infinite;}
-  .shard.e{background:#5aa7f0; animation:bob 1.6s .8s ease-in-out infinite;}
+  .shard.a{background:#29c6c6; animation:bob 1.6s ease-in-out infinite;}
+  .shard.b{background:#e8c832; height:24px; animation:bob 1.6s .2s ease-in-out infinite;}
+  .shard.c{background:#b05ad0; animation:bob 1.6s .4s ease-in-out infinite;}
+  .shard.d{background:#4fc44f; height:22px; animation:bob 1.6s .6s ease-in-out infinite;}
+  .shard.e{background:#e04747; animation:bob 1.6s .8s ease-in-out infinite;}
   @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 
   /* ---------- touch controls ---------- */
@@ -96,13 +94,13 @@
   .brandline{display:none;}
   .cards{display:flex; gap:8px; width:100%; justify-content:center; flex-wrap:wrap;}
   .card{
-    flex:1 1 0; min-width:74px; background:var(--panel); border:1px solid var(--edge);
+    flex:1 1 0; min-width:84px; background:var(--panel); border:1px solid var(--edge);
     border-radius:12px; padding:8px 10px; text-align:center;
   }
   .card .label{font-size:10px; letter-spacing:.16em; color:var(--dim); text-transform:uppercase;}
   .card .value{font-size:20px; font-weight:800; font-variant-numeric:tabular-nums; margin-top:2px;}
   .nextcard{flex:0 0 auto;}
-  canvas#next{display:block; width:72px; height:44px;}
+  canvas#next{display:block; width:72px; height:44px; margin:2px auto 0;}
   .keys{
     width:100%; background:var(--panel); border:1px solid var(--edge);
     border-radius:12px; padding:10px 12px; font-size:12.5px; color:var(--dim);
@@ -139,20 +137,20 @@
 <body>
   <div class="wrap">
     <aside class="panel">
-      <h1 class="brandline">Lumenfall</h1>
-      <p class="tagline">catch the falling light-shards</p>
+      <h1 class="brandline">Tetris</h1>
+      <p class="tagline">classic rules, 1989 speed curve</p>
       <div class="cards">
         <div class="card"><div class="label">Score</div><div class="value" id="score">0</div></div>
         <div class="card"><div class="label">Lines</div><div class="value" id="lines">0</div></div>
-        <div class="card"><div class="label">Depth</div><div class="value" id="level">1</div></div>
+        <div class="card"><div class="label">Level</div><div class="value" id="level">0</div></div>
         <div class="card nextcard"><div class="label">Next</div><canvas id="next" width="144" height="88"></canvas></div>
       </div>
       <div class="keys" aria-label="keyboard controls">
         <span><kbd>◀</kbd> <kbd>▶</kbd> <b>Move</b></span>
         <span><kbd>▼</kbd> <b>Soft drop</b></span>
-        <span><kbd>▲</kbd>/<kbd>X</kbd> <b>Spin CW</b></span>
-        <span><kbd>Z</kbd> <b>Spin CCW</b></span>
-        <span><kbd>Space</kbd> <b>Dive drop</b></span>
+        <span><kbd>▲</kbd>/<kbd>X</kbd> <b>Rotate</b></span>
+        <span><kbd>Z</kbd> <b>Rotate CCW</b></span>
+        <span><kbd>Space</kbd> <b>Hard drop</b></span>
         <span><kbd>P</kbd> <b>Pause</b></span>
         <span><kbd>R</kbd> <b>Restart</b></span>
         <span><kbd>Enter</kbd> <b>Start</b></span>
@@ -168,8 +166,8 @@
             <span class="shard c"></span><span class="shard d"></span>
             <span class="shard e"></span>
           </div>
-          <h2 id="ovTitle">Lumenfall</h2>
-          <p id="ovText">Guide falling light-shards into full horizontal beams to dissolve them. Six shard kinds: reeds, brambles, tilts, petals, ferns and hooks.</p>
+          <h2 id="ovTitle">Tetris</h2>
+          <p id="ovText">Seven classic tetrominoes. Complete horizontal lines to clear them. The level rises every 10 lines, and gravity follows the original 1989 speed curve.</p>
           <button class="bigbtn" id="ovBtn" type="button">Begin</button>
         </div>
       </div>
@@ -180,7 +178,7 @@
         <button class="tbtn" id="btnRight" type="button">▶<small>MOVE</small></button>
         <button class="tbtn" id="btnCCW"   type="button">⟲<small>SPIN</small></button>
         <button class="tbtn" id="btnCW"    type="button">⟳<small>SPIN</small></button>
-        <button class="tbtn" id="btnDrop"  type="button">⤓<small>DIVE</small></button>
+        <button class="tbtn" id="btnDrop"  type="button">⤓<small>DROP</small></button>
         <button class="tbtn" id="btnPause" type="button" style="grid-column:span 3">⏸<small>PAUSE</small></button>
         <button class="tbtn" id="btnRestart" type="button" style="grid-column:span 3">↻<small>RESTART</small></button>
       </div>
@@ -195,6 +193,7 @@
 
   // ---------- constants ----------
   var COLS = 9, ROWS = 16, CELL = 32;
+  var FRAME_MS = 1000 / 60; // NES ran at ~60fps
   var canvas = document.getElementById("game");
   var ctx = canvas.getContext("2d");
   var nextCanvas = document.getElementById("next");
@@ -207,14 +206,16 @@
   var ovText = document.getElementById("ovText");
   var ovBtn = document.getElementById("ovBtn");
 
-  // ---------- piece set: 3-, 4- and 5-cell shards (original mix) ----------
+  // ---------- the seven classic tetrominoes ----------
+  // spawn orientation is horizontal (as on the NES)
   var SHAPES = [
-    { name:"Reed",    color:"#f4b942", cells:[[0,0],[1,0],[2,0]] },                    // 3-cell line
-    { name:"Bramble", color:"#8fd15f", cells:[[0,0],[0,1],[1,1]] },                    // 3-cell crook
-    { name:"Tilt",    color:"#b07ce8", cells:[[1,0],[2,0],[0,1],[1,1]] },              // 4-cell slant
-    { name:"Petal",   color:"#f2708a", cells:[[1,0],[0,1],[1,1],[2,1],[1,2]] },        // 5-cell cross
-    { name:"Fern",    color:"#3fc6b2", cells:[[0,0],[1,0],[0,1],[1,1],[0,2]] },        // 5-cell leaf
-    { name:"Hook",    color:"#5aa7f0", cells:[[0,0],[2,0],[0,1],[1,1],[2,1]] }         // 5-cell cradle
+    { name:"I", color:"#29c6c6", cells:[[0,0],[1,0],[2,0],[3,0]] },
+    { name:"O", color:"#e8c832", cells:[[0,0],[1,0],[0,1],[1,1]] },
+    { name:"T", color:"#b05ad0", cells:[[1,0],[0,1],[1,1],[2,1]] },
+    { name:"S", color:"#4fc44f", cells:[[1,0],[2,0],[0,1],[1,1]] },
+    { name:"Z", color:"#e04747", cells:[[0,0],[1,0],[1,1],[2,1]] },
+    { name:"J", color:"#4a6fe0", cells:[[0,0],[0,1],[1,1],[2,1]] },
+    { name:"L", color:"#e8912d", cells:[[2,0],[0,1],[1,1],[2,1]] }
   ];
 
   function makeRotations(cells){
@@ -230,16 +231,31 @@
   }
   SHAPES.forEach(function(s){ s.rots = makeRotations(s.cells); });
 
-  var KICKS = [[0,0],[-1,0],[1,0],[0,-1],[-2,0],[2,0]];
+  // NES NTSC gravity, in frames per gridcell, indexed by level (observed
+  // table stored at $898E in the NES ROM): 48,43,...,8 for levels 0-8,
+  // then 6, 5x3, 4x3, 3x3, 2x10, 1 for level 29+.
+  var NES_SPEED = [48,43,38,33,28,23,18,13,8,
+                  6, 5,5,5, 4,4,4, 3,3,3,
+                  2,2,2,2,2,2,2,2,2,2, 1];
+  function gravityFrames(lvl){
+    return NES_SPEED[Math.min(lvl, NES_SPEED.length - 1)];
+  }
 
   // ---------- state ----------
-  var grid, cur, nextPiece, bag;
+  var grid, cur, nextPiece;
   var score, linesCleared, level;
   var state = "menu";           // menu | playing | paused | over
   var fallTimer = 0;
   var softDrop = false;
-  var dasDir = 0, dasTimer = 0; // horizontal auto-shift
-  var DAS_DELAY = 160, DAS_REPEAT = 45;
+  var softCells = 0;            // cells dropped during the current soft-drop press
+  var dasDir = 0, dasTimer = 0; // horizontal auto-shift (NES DAS: 16f delay, 6f repeat)
+  var DAS_DELAY = 16 * FRAME_MS, DAS_REPEAT = 6 * FRAME_MS;
+  var spawnTimer = 0;           // entry delay (ARE) before the next piece appears
+  var clearing = null;          // { rows:[...], t:0 } line-clear flash pause
+  var ARE_MS = 10 * FRAME_MS;   // NES entry delay for pieces locking low
+  var CLEAR_MS = 18 * FRAME_MS; // NES line-clear animation delay
+  var SOFT_DROP_MS = 5 * FRAME_MS; // soft drop: one cell every 5 frames (~83ms)
+  var lastPiece = -1;
   var best = 0;
 
   function newGrid(){
@@ -248,18 +264,18 @@
     return g;
   }
 
-  function refillBag(){
-    bag = SHAPES.map(function(_, i){ return i; });
-    for (var i = bag.length - 1; i > 0; i--){
-      var j = Math.floor(Math.random() * (i + 1));
-      var t = bag[i]; bag[i] = bag[j]; bag[j] = t;
-    }
-  }
-
+  // NES randomizer: roll 0-7, accept anything except the dummy 7 or the
+  // previous piece; otherwise a second roll of 0-6.
   function pullPiece(){
-    if (!bag || bag.length === 0) refillBag();
-    var s = SHAPES[bag.pop()];
-    return { shape:s, rot:0, x:Math.floor((COLS - 3)/2), y:0 };
+    var roll = Math.floor(Math.random() * 8);
+    if (roll === 7 || roll === lastPiece){
+      roll = Math.floor(Math.random() * 7);
+    }
+    lastPiece = roll;
+    var s = SHAPES[roll];
+    var w = 0;
+    s.rots[0].forEach(function(c){ w = Math.max(w, c[0] + 1); });
+    return { shape:s, rot:0, x:Math.floor((COLS - w) / 2), y:0 };
   }
 
   function cellsAt(p, rot, x, y){
@@ -277,8 +293,12 @@
   }
 
   // ---------- movement ----------
+  function canControl(){
+    return state === "playing" && cur && !clearing;
+  }
+
   function tryMove(dx, dy){
-    if (!cur) return false;
+    if (!canControl()) return false;
     if (!collides(cur, cur.rot, cur.x + dx, cur.y + dy)){
       cur.x += dx; cur.y += dy;
       return true;
@@ -286,22 +306,25 @@
     return false;
   }
 
+  // NES-style spin: rotate in place; near the walls the piece gets a small
+  // sideways nudge, exactly like the original.
   function tryRotate(dir){
-    if (!cur) return;
+    if (!canControl()) return;
     var nr = (cur.rot + dir + 4) % 4;
-    for (var k = 0; k < KICKS.length; k++){
-      if (!collides(cur, nr, cur.x + KICKS[k][0], cur.y + KICKS[k][1])){
-        cur.rot = nr; cur.x += KICKS[k][0]; cur.y += KICKS[k][1];
+    var nudges = [[0,0],[-1,0],[1,0]];
+    for (var k = 0; k < nudges.length; k++){
+      if (!collides(cur, nr, cur.x + nudges[k][0], cur.y + nudges[k][1])){
+        cur.rot = nr; cur.x += nudges[k][0]; cur.y += nudges[k][1];
         return;
       }
     }
   }
 
+  // Hard drop is a modern convenience — the NES had none, so it scores 0.
   function hardDrop(){
-    if (state !== "playing" || !cur) return;
-    var dist = 0;
-    while (tryMove(0, 1)) dist++;
-    score += dist * 2;
+    if (!canControl()) return;
+    while (tryMove(0, 1));
+    softCells = 0;
     lockPiece();
   }
 
@@ -312,50 +335,46 @@
       if (c[1] < 0){ above = true; return; }
       grid[c[1]][c[0]] = cur.shape.color;
     });
+    cur = null;
     if (above){ gameOver(); return; }
-    clearLines();
-    spawnNext();
-  }
 
-  function clearLines(){
-    var kept = grid.filter(function(row){
-      return row.some(function(cell){ return !cell; });
-    });
-    var removed = ROWS - kept.length;
-    if (removed > 0){
-      while (kept.length < ROWS) kept.unshift(new Array(COLS).fill(null));
-      grid = kept;
-      linesCleared += removed;
-      var table = [0, 100, 300, 600, 1000];
-      score += (table[Math.min(removed, 4)] || 1000) * level;
-      level = 1 + Math.floor(linesCleared / 8);
-      updateHud();
+    // award soft-drop points for the last press that led to the lock (NES rule)
+    score += softCells;
+    softCells = 0;
+
+    var rows = [];
+    for (var y = 0; y < ROWS; y++){
+      if (grid[y].every(function(c){ return c; })) rows.push(y);
     }
+    if (rows.length > 0){
+      clearing = { rows:rows, t:0 };
+    } else {
+      spawnTimer = ARE_MS;
+    }
+    updateHud();
   }
 
-  function gravityMs(){
-    return Math.max(80, 640 * Math.pow(0.86, level - 1));
+  function applyClear(){
+    var rows = clearing.rows;
+    clearing = null;
+    var kept = grid.filter(function(_, y){ return rows.indexOf(y) === -1; });
+    while (kept.length < ROWS) kept.unshift(new Array(COLS).fill(null));
+    grid = kept;
+    linesCleared += rows.length;
+    level = Math.floor(linesCleared / 10); // NES: level up every 10 lines
+    // NES scoring: 40/100/300/1200 × (level + 1), multiplier from the level
+    // *after* the clear
+    var table = [0, 40, 100, 300, 1200];
+    score += table[Math.min(rows.length, 4)] * (level + 1);
+    updateHud();
+    spawnTimer = ARE_MS;
   }
 
-  function spawnNext(){
+  function spawnPiece(){
     cur = nextPiece;
     nextPiece = pullPiece();
-    cur.x = Math.floor((COLS - shapeWidth(cur) ) / 2);
-    cur.y = 0;
     drawNext();
     if (collides(cur, cur.rot, cur.x, cur.y)) gameOver();
-  }
-
-  function shapeWidth(p){
-    var w = 0;
-    p.shape.rots[p.rot].forEach(function(c){ w = Math.max(w, c[0] + 1); });
-    return w;
-  }
-
-  function ghostY(){
-    var y = cur.y;
-    while (!collides(cur, cur.rot, cur.x, y + 1)) y++;
-    return y;
   }
 
   // ---------- game flow ----------
@@ -375,11 +394,13 @@
 
   function startGame(){
     grid = newGrid();
-    score = 0; linesCleared = 0; level = 1;
-    fallTimer = 0; softDrop = false; dasDir = 0; dasTimer = 0;
-    bag = null;
+    score = 0; linesCleared = 0; level = 0;
+    fallTimer = 0; softDrop = false; softCells = 0;
+    dasDir = 0; dasTimer = 0;
+    clearing = null; lastPiece = -1;
     nextPiece = pullPiece();
-    spawnNext();
+    spawnTimer = ARE_MS;
+    cur = null; // first piece appears after the entry delay, like the NES
     updateHud();
     hideOverlay();
     state = "playing";
@@ -389,7 +410,7 @@
     if (state !== "playing") return;
     state = "paused";
     softDrop = false; dasDir = 0;
-    showOverlay("Paused", "The grove holds its breath. Press P or tap Resume to continue.", "Resume");
+    showOverlay("Paused", "Press P or tap Resume to continue.", "Resume");
   }
 
   function resumeGame(){
@@ -400,9 +421,10 @@
 
   function gameOver(){
     state = "over";
+    cur = null;
     if (score > best) best = score;
     showOverlay("Game Over",
-      "The beams piled to the sky. Score " + score + " · Lines " + linesCleared +
+      "Score " + score + " · Lines " + linesCleared + " · Level " + level +
       (best ? " · Best " + best : "") + ". Press R or tap Restart.", "Restart");
   }
 
@@ -422,19 +444,10 @@
     c.closePath();
   }
 
-  function drawBlock(c, px, py, size, color, ghost){
+  function drawBlock(c, px, py, size, color, flash){
     var pad = Math.max(2, size * 0.08);
     var s = size - pad * 2;
-    if (ghost){
-      c.strokeStyle = color;
-      c.globalAlpha = 0.45;
-      c.lineWidth = 2;
-      roundRect(c, px + pad, py + pad, s, s, size * 0.22);
-      c.stroke();
-      c.globalAlpha = 1;
-      return;
-    }
-    c.fillStyle = color;
+    c.fillStyle = flash || color;
     roundRect(c, px + pad, py + pad, s, s, size * 0.22);
     c.fill();
     // glassy top light
@@ -464,34 +477,33 @@
     for (var y = 1; y < ROWS; y++){
       ctx.beginPath(); ctx.moveTo(0, y*CELL + .5); ctx.lineTo(canvas.width, y*CELL + .5); ctx.stroke();
     }
-    // settled shards
+    // settled blocks (flashing white while a line clear plays out)
+    var flashOn = clearing && Math.floor(clearing.t / 90) % 2 === 0;
     if (grid){
       for (var gy = 0; gy < ROWS; gy++){
+        var isClearingRow = clearing && clearing.rows.indexOf(gy) !== -1;
         for (var gx = 0; gx < COLS; gx++){
-          if (grid[gy][gx]) drawBlock(ctx, gx*CELL, gy*CELL, CELL, grid[gy][gx], false);
+          if (grid[gy][gx]){
+            drawBlock(ctx, gx*CELL, gy*CELL, CELL, grid[gy][gx],
+                      isClearingRow && flashOn ? "#f4f6ff" : null);
+          }
         }
       }
     }
-    // active piece + ghost
+    // active piece (no ghost — the NES didn't have one)
     if (cur && (state === "playing" || state === "paused")){
-      var gyy = ghostY();
-      if (gyy !== cur.y){
-        cellsAt(cur, cur.rot, cur.x, gyy).forEach(function(c){
-          if (c[1] >= 0) drawBlock(ctx, c[0]*CELL, c[1]*CELL, CELL, cur.shape.color, true);
-        });
-      }
       cellsAt(cur, cur.rot, cur.x, cur.y).forEach(function(c){
-        if (c[1] >= 0) drawBlock(ctx, c[0]*CELL, c[1]*CELL, CELL, cur.shape.color, false);
+        if (c[1] >= 0) drawBlock(ctx, c[0]*CELL, c[1]*CELL, CELL, cur.shape.color, null);
       });
     }
-    // danger glow when stack is high
+    // danger glow when the stack is high
     if (grid){
       var topRow = ROWS;
       for (var ty = 0; ty < ROWS; ty++){
         if (grid[ty].some(function(c){ return c; })){ topRow = ty; break; }
       }
       if (topRow <= 3){
-        ctx.fillStyle = "rgba(242,112,138,0.10)";
+        ctx.fillStyle = "rgba(224,71,71,0.10)";
         ctx.fillRect(0, 0, canvas.width, 4 * CELL);
       }
     }
@@ -506,7 +518,7 @@
     var size = 20;
     var ox = (nextCanvas.width - w*size)/2, oy = (nextCanvas.height - h*size)/2;
     cells.forEach(function(c){
-      drawBlock(nctx, ox + c[0]*size, oy + c[1]*size, size, nextPiece.shape.color, false);
+      drawBlock(nctx, ox + c[0]*size, oy + c[1]*size, size, nextPiece.shape.color, null);
     });
   }
 
@@ -518,35 +530,40 @@
     lastT = t;
     if (state !== "playing"){ draw(); return; }
 
-    // horizontal auto-shift
-    if (dasDir !== 0){
+    // horizontal auto-shift (DAS): initial delay, then repeat
+    if (dasDir !== 0 && canControl()){
       dasTimer += dt;
-      var step = dasTimer - DAS_DELAY;
-      while (step >= 0){
+      if (dasTimer >= DAS_DELAY){
+        dasTimer -= DAS_REPEAT;
         tryMove(dasDir, 0);
-        step -= DAS_REPEAT;
-        dasTimer = Math.max(0, dasTimer - (DAS_DELAY + Math.max(0, step) === dasTimer ? 0 : 0));
-        break;
-      }
-      if (dasTimer >= DAS_DELAY && (t|0) % 2 === 0){
-        if (dasTimer - DAS_DELAY >= DAS_REPEAT){
-          tryMove(dasDir, 0);
+        while (dasTimer >= DAS_REPEAT){
           dasTimer -= DAS_REPEAT;
+          tryMove(dasDir, 0);
         }
       }
     }
 
-    // gravity
-    var interval = softDrop ? Math.min(50, gravityMs()) : gravityMs();
-    fallTimer += dt;
-    while (fallTimer >= interval){
-      fallTimer -= interval;
-      if (tryMove(0, 1)){
-        if (softDrop){ score += 1; updateHud(); }
-      } else {
-        lockPiece();
-        fallTimer = 0;
-        break;
+    if (clearing){
+      // line-clear flash pause, then compact and score
+      clearing.t += dt;
+      if (clearing.t >= CLEAR_MS) applyClear();
+    } else if (!cur){
+      // entry delay before the next piece (ARE)
+      spawnTimer -= dt;
+      if (spawnTimer <= 0 && state === "playing") spawnPiece();
+    } else {
+      // gravity — NES speed curve; soft drop is a brisk but readable fixed rate
+      var interval = softDrop ? SOFT_DROP_MS : gravityFrames(level) * FRAME_MS;
+      fallTimer += dt;
+      while (fallTimer >= interval && cur){
+        fallTimer -= interval;
+        if (tryMove(0, 1)){
+          if (softDrop) softCells++;
+        } else {
+          lockPiece();
+          fallTimer = 0;
+          break;
+        }
       }
     }
     draw();
@@ -585,7 +602,12 @@
   });
 
   document.addEventListener("keyup", function(e){
-    if (e.code === "ArrowDown") softDrop = false;
+    if (e.code === "ArrowDown"){
+      softDrop = false;
+      // NES: only the last soft-drop press that leads to a lock counts,
+      // so an unfinished press awards nothing
+      softCells = 0;
+    }
     if (e.code === "ArrowLeft" && dasDir === -1) dasDir = 0;
     if (e.code === "ArrowRight" && dasDir === 1) dasDir = 0;
   });
@@ -610,19 +632,20 @@
     el.addEventListener("contextmenu", function(e){ e.preventDefault(); });
   }
 
-  function playing(){ return state === "playing"; }
-
   bindHold("btnLeft",
-    function(){ if (playing()){ tryMove(-1, 0); dasDir = -1; dasTimer = 0; } },
+    function(){ if (canControl()){ tryMove(-1, 0); dasDir = -1; dasTimer = 0; } },
     function(){ if (dasDir === -1) dasDir = 0; });
   bindHold("btnRight",
-    function(){ if (playing()){ tryMove(1, 0); dasDir = 1; dasTimer = 0; } },
+    function(){ if (canControl()){ tryMove(1, 0); dasDir = 1; dasTimer = 0; } },
     function(){ if (dasDir === 1) dasDir = 0; });
   bindHold("btnDown",
-    function(){ if (playing()) softDrop = true; },
-    function(){ softDrop = false; });
-  bindHold("btnCW",  function(){ if (playing()) tryRotate(1); });
-  bindHold("btnCCW", function(){ if (playing()) tryRotate(-1); });
+    function(){ if (state === "playing") softDrop = true; },
+    function(){
+      softDrop = false;
+      softCells = 0; // unfinished press awards nothing (NES rule)
+    });
+  bindHold("btnCW",  function(){ tryRotate(1); });
+  bindHold("btnCCW", function(){ tryRotate(-1); });
   bindHold("btnDrop", function(){ hardDrop(); });
   bindHold("btnPause", function(){
     if (state === "playing") pauseGame();
