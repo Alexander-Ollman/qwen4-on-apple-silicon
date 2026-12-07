@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Serving Qwen4 on Apple Silicon</title>
+<meta name="description" content="A reproducible local serving setup for Qwen4-35B-A3B on an M4 Max, with Pi integration and measured performance up to one million tokens.">
+<style>
+:root { color-scheme: light; --paper:#f6f4ed; --ink:#18281f; --muted:#4d6054; --edge:#bdc8ba; --accent:#205c42; --panel:#e9eee3; --code:#182c22; }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.65 system-ui,sans-serif; }
+main { width:min(100% - 2rem, 51rem); margin:auto; padding:2.8rem 0 3rem; }
+header { border-bottom:1px solid var(--edge); padding-bottom:1.65rem; }
+.eyebrow { color:var(--accent); font-size:.84rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
+h1,h2 { font-family:Georgia,serif; font-weight:500; line-height:1.12; }
+h1 { font-size:clamp(2.55rem,7vw,4.55rem); letter-spacing:-.055em; max-width:12ch; margin:.3rem 0 1rem; }
+h2 { font-size:clamp(1.75rem,4vw,2.4rem); letter-spacing:-.035em; margin:0 0 .7rem; }
+p { margin:.7rem 0; }
+.lede { font-size:1.12rem; max-width:62ch; }
+.meta { color:var(--muted); font-size:.9rem; }
+nav { display:flex; flex-wrap:wrap; gap:.4rem 1rem; margin-top:1.2rem; }
+a { color:var(--accent); text-underline-offset:.14em; }
+section { border-bottom:1px solid var(--edge); padding:1.8rem 0; scroll-margin-top:1rem; }
+ol,ul { padding-left:1.45rem; }
+li + li { margin-top:.35rem; }
+code { font: .87em ui-monospace,monospace; overflow-wrap:anywhere; }
+:not(pre) > code { background:var(--panel); padding:.1em .25em; }
+pre { margin:.7rem 0; border-radius:.35rem; padding:.85rem 1rem; background:var(--code); color:#f0f6ea; overflow:auto; line-height:1.45; }
+pre code { white-space:pre; overflow-wrap:normal; }
+details { margin:.9rem 0; }
+summary { cursor:pointer; color:var(--accent); font-weight:650; }
+.table-wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:.9rem; font-variant-numeric:tabular-nums; }
+th,td { text-align:right; padding:.4rem .5rem; border-bottom:1px solid var(--edge); }
+th:first-child { text-align:left; }
+thead th { background:var(--panel); }
+tbody tr:last-child { font-weight:700; background:var(--panel); }
+footer { margin-top:1.25rem; font-size:.9rem; }
+@media (max-width:440px) { main { padding-top:1.6rem; } th,td { padding:.35rem .25rem; } }
+@media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="eyebrow">Local inference · Apple Silicon</div>
+  <h1>Serving Qwen4 on Apple Silicon</h1>
+  <p class="lede">Run Qwen4-35B-A3B locally with oMLX and use it from Pi or Orca. On an M4 Max, a short coding prompt decoded at 99 tokens/s. A full 1,048,576-token request completed without swap.</p>
+  <p class="meta">Tested December 2026 · M4 Max, 40 GPU cores, 128 GB unified memory · oMLX 0.8.5</p>
+  <nav aria-label="On this page">
+    <a href="#serve">Serve</a><a href="#connect">Connect</a><a href="#selection">Model choice</a><a href="#measurements">Measurements</a><a href="#cache">Cache</a>
+  </nav>
+</header>
+<section id="serve">
+<h2>Serve the model</h2>
+<ol>
+  <li>Install the macOS build of oMLX 0.8.5 and download <code>mlx-community/Qwen4-35B-A3B-oQ4e-mtp</code> into oMLX’s model directory. The checkpoint takes about 35.2 GB on disk across seven weight shards. The run used the revision linked here. <a href="https://github.com/jundot/omlx/releases/tag/v0.8.5">oMLX release</a> · <a href="https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ4e-mtp/tree/1818a053e7a73515b84be7661dd628c4db7e375f">Pinned checkpoint</a></li>
+  <li>In the model settings, enable Trust Remote Code for the checkpoint’s Python tokenizer, Lightning MTP, and SSD N-gram Offload. Use an adaptive draft depth of 8, a maximum context of 1,048,576, and a maximum output of 32,768. We configured 8-bit TurboQuant KV with the last layer skipped, enabled the paged SSD cache with an 8 GB limit, and kept oMLX’s balanced memory guard on.</li>
+  <li>Start the server on <code>127.0.0.1:8084</code>. Check that the model appears and advertises <code>max_model_len: 1048576</code>.</li>
+</ol>
+<pre><code>curl -fsS http://127.0.0.1:8084/v1/models</code></pre>
+<details>
+<summary>Exact settings and download recovery</summary>
+<p>These are the per-model keys from the headless server used for the tests. They go under the model’s entry in <code>model_settings.json</code>. The 8 GB prefix-cache limit is a server setting.</p>
+<pre><code>{
+  "trust_remote_code": true,
+  "mtp_enabled": true,
+  "mtp_adaptive_max_depth": 8,
+  "qwen4_ple_ssd_offload": true,
+  "turboquant_kv_enabled": true,
+  "turboquant_kv_scheme": "turboquant",
+  "turboquant_kv_bits": 8,
+  "turboquant_skip_last": true,
+  "max_context_window": 1048576,
+  "max_tokens": 32768,
+  "is_pinned": true
+}</code></pre>
+<p>The Hugging Face transfer client repeatedly stalled on this connection. Resumable HTTPS downloads with aria2 completed the transfer, and every shard passed its published SHA-256 check. The Mac lost power during verification. After reboot, the files were intact, so we verified the remaining files from disk and started the server.</p>
+<p>The headless Python installation also needed <code>xgrammar==0.2.9</code> and <code>apache-tvm-ffi==0.1.11</code> in its isolated environment for the tokenizer import. The setup above uses the packaged app.</p>
+</details>
+</section>
+<section id="connect">
+<h2>Connect Pi and Orca</h2>
+<p>The OpenAI-compatible base URL is <code>http://127.0.0.1:8084/v1</code>. Select the exact model ID <code>Qwen4-35B-A3B-oQ4e-mtp</code>. The local server in this setup accepts Pi’s placeholder API key.</p>
+<p>In Pi, merge the following provider into <code>~/.pi/agent/models.json</code> under <code>providers</code>. Then select it with <code>/model</code> or launch it directly.</p>
+<details open>
+<summary>Pi provider configuration</summary>
+<pre><code>{
+  &quot;providers&quot;: {
+    &quot;local-omlx&quot;: {
+      &quot;baseUrl&quot;: &quot;http://127.0.0.1:8084/v1&quot;,
+      &quot;api&quot;: &quot;openai-completions&quot;,
+      &quot;apiKey&quot;: &quot;local-omlx&quot;,
+      &quot;compat&quot;: {
+        &quot;supportsDeveloperRole&quot;: false,
+        &quot;supportsReasoningEffort&quot;: true,
+        &quot;thinkingFormat&quot;: &quot;qwen&quot;,
+        &quot;maxTokensField&quot;: &quot;max_tokens&quot;,
+        &quot;supportsStrictMode&quot;: false
+      },
+      &quot;models&quot;: [
+        {
+          &quot;id&quot;: &quot;Qwen4-35B-A3B-oQ4e-mtp&quot;,
+          &quot;name&quot;: &quot;Qwen4 35B A3B (Local oMLX, 1M)&quot;,
+          &quot;reasoning&quot;: true,
+          &quot;thinkingLevelMap&quot;: {
+            &quot;minimal&quot;: null,
+            &quot;low&quot;: &quot;low&quot;,
+            &quot;medium&quot;: null,
+            &quot;high&quot;: &quot;high&quot;,
+            &quot;xhigh&quot;: &quot;xhigh&quot;,
+            &quot;max&quot;: null
+          },
+          &quot;contextWindow&quot;: 1048576,
+          &quot;maxTokens&quot;: 32768,
+          &quot;input&quot;: [
+            &quot;text&quot;
+          ]
+        }
+      ]
+    }
+  }
+}</code></pre>
+</details>
+<pre><code>pi --model local-omlx/Qwen4-35B-A3B-oQ4e-mtp</code></pre>
+<p>In Orca, open a Pi session on the same Mac and select the local model. The setup worked in Pi and in the coding IDE workflow. Our Pi smoke tests checked a streamed reply and a <code>read</code> tool call that returned the contents of a local file.</p>
+</section>
+<section id="selection">
+<h2>Why this checkpoint</h2>
+<p>The oQ4e checkpoint uses mixed precision guided by layer sensitivity. It keeps selected weights at higher precision and includes a draft head for Lightning MTP, which proposes multiple tokens for the main model to verify. With SSD N-gram Offload, the model card lists about 22.4 GB of resident weights. KV cache and runtime buffers require additional memory. <a href="https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ4e-mtp">Quantization and memory breakdown</a></p>
+<p>Published M4 Max runs at 4K context reported 105.3 tokens/s for oQ4e and 62.1 tokens/s for oQ8e. The runs used different RAM capacities, KV quantization, and SSD offload settings, so they informed the choice without isolating the effect of quantization. A separate community HumanEval run recorded 93 correct out of 100 sampled problems for oQ4e. We measured serving speed and checked client behavior locally. The accuracy difference from 8-bit or BF16 remains unmeasured here. <a href="https://omlx.ai/benchmarks/performance/5k0s6noi">4-bit run</a> · <a href="https://omlx.ai/benchmarks/performance/mc2a966g">8-bit run</a> · <a href="https://omlx.ai/benchmarks/intelligence/w4eah5d8">HumanEval run</a></p>
+</section>
+<section id="measurements">
+<h2>What the Mac measured</h2>
+<p>One streamed request per row, with synthetic Python text, zero cached prompt tokens, thinking off, and 256 generated tokens. Temperature was 0.7, top-p 0.8, and top-k 20. The server ran at 262,144 context for the first eight rows. We raised it to 1,048,576 for the last two and filled the final window with 1,048,320 prompt tokens plus 256 output tokens.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th scope="col">Prompt tokens</th><th scope="col">First token (s)</th><th scope="col">Prompt processing (tok/s)</th><th scope="col">Generation (tok/s)</th></tr></thead>
+<tbody>
+<tr><th scope="row">1,024</th><td>1.59</td><td>642.72</td><td>124.05</td></tr>
+<tr><th scope="row">4,096</th><td>3.46</td><td>1,182.66</td><td>86.18</td></tr>
+<tr><th scope="row">16,383</th><td>11.58</td><td>1,415.19</td><td>101.36</td></tr>
+<tr><th scope="row">32,768</th><td>23.41</td><td>1,399.89</td><td>97.70</td></tr>
+<tr><th scope="row">65,536</th><td>47.72</td><td>1,373.41</td><td>83.63</td></tr>
+<tr><th scope="row">131,071</th><td>103.37</td><td>1,268.08</td><td>82.44</td></tr>
+<tr><th scope="row">196,608</th><td>166.62</td><td>1,179.99</td><td>75.93</td></tr>
+<tr><th scope="row">261,888</th><td>226.67</td><td>1,155.40</td><td>53.44</td></tr>
+<tr><th scope="row">524,032</th><td>467.47</td><td>1,120.99</td><td>33.07</td></tr>
+<tr><th scope="row">1,048,320</th><td>1,057.98</td><td>990.87</td><td>20.39</td></tr>
+</tbody>
+</table>
+</div>
+<p>At full context, the first token arrived in 17m 38s, then generation ran at 20.4 tokens/s. The machine used zero swap. The separate short coding test hit 99.1 tokens/s on a 49-token prompt. Sampling and draft acceptance can move generation speed between runs. <a href="benchmark-results.jsonl">Raw benchmark results</a></p>
+</section>
+<section id="cache">
+<h2>What happens on the next turn</h2>
+<p>The long waits above measured fresh prompts. As a Pi conversation grows, oMLX can reuse an exact cached prefix and process new messages, tool results, and any uncached tail. We observed one 1,739-token request reuse 1,684 tokens and start streaming in 0.20 seconds. Warm latency at 200K and above remains unmeasured.</p>
+<p>A fresh large paste, a prefix that has been evicted, or a compaction that rewrites earlier history can trigger substantial prompt processing. Even with a cache hit, generation still uses the long context and can slow as that context grows.</p>
+</section>
+<footer><a href="https://alexander-ollman.github.io/qwen3.8-on-rtx3090/">Earlier serving guide · Qwen3.8 on RTX 3090</a></footer>
+</main>
+</body>
+</html>
